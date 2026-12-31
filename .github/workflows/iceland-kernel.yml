@@ -115,8 +115,8 @@ jobs:
       - name: Check out the SM8850 SoC feed
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: Lolip-Box/UniXNU-sm8850-common
-          ref: 8ac73efcac953fcdf3d67fbc6151dacf2d8a8fc4
+          repository: venjoyy/UniXNU-sm8850-common-ci
+          ref: main
           path: UniXNU-sm8850-common
 
       # actions/setup-python's macOS installer uses `sudo installer` and writes to
