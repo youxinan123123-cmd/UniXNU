@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: venjoyy/UniXNU-sm8850-common-ci
-          ref: main
+          ref: iceland-wsl-payload
           path: UniXNU-sm8850-common
 
       # actions/setup-python's macOS installer uses `sudo installer` and writes to

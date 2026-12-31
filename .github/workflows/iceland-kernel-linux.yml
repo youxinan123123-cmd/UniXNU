@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: venjoyy/UniXNU-sm8850-common-ci
-          ref: main
+          ref: iceland-wsl-payload
           path: UniXNU-sm8850-common
 
       - uses: actions/setup-python@v5
