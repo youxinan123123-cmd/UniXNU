@@ -1,0 +1,120 @@
+name: iceland kernel linux build (OPD2513)
+
+on:
+  workflow_dispatch:
+    inputs:
+      device_ref:
+        description: UniXNU-iceland ref
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iceland-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      UNIXNU_DEVICE: ${{ github.workspace }}/device
+      UNIXNU_TOOLCHAIN: /opt/unixnu-linux
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Check out the device repository
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU-iceland
+          ref: ${{ inputs.device_ref }}
+          path: device
+
+      - name: Check out the SM8850 SoC feed
+        uses: actions/checkout@v4
+        with:
+          repository: Lolip-Box/UniXNU-sm8850-common
+          ref: 8ac73efcac953fcdf3d67fbc6151dacf2d8a8fc4
+          path: UniXNU-sm8850-common
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Restore the Linux toolchain
+        id: tc-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: /opt/unixnu-linux
+          key: unixnu-linux-toolchain-${{ runner.os }}-v1
+
+      - name: Install the Linux toolchain
+        if: steps.tc-restore.outputs.cache-hit != 'true'
+        run: |
+          df -h /
+          sudo python3 scripts/linux/setup-toolchain.py
+          df -h /
+
+      - name: Save the Linux toolchain
+        if: steps.tc-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/unixnu-linux
+          key: unixnu-linux-toolchain-${{ runner.os }}-v1
+
+      - name: Configure
+        run: |
+          python3 --version
+          ./unixnu defconfig iceland_macos_defconfig -D "$UNIXNU_DEVICE" --os macos-27
+          ./unixnu status --json | head -c 4000 || true
+
+      - name: Fetch sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./unixnu fetch --os macos-27
+
+      - name: Build kernel
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          df -h /
+          ./unixnu build kernel --os macos-27
+
+      - name: Stage outputs
+        if: always()
+        run: |
+          WORK=$(python3 - <<'PY'
+          import json, os
+          s = json.load(open('out/state.json'))
+          dev = os.environ['UNIXNU_DEVICE']
+          for k in (dev, os.path.realpath(dev)):
+              if k in s.get('configurations', {}):
+                  print('out/iceland/macos-27.3-26C5035r/' + s['configurations'][k].removesuffix('_defconfig'))
+                  raise SystemExit
+          print('')
+          PY
+          )
+          echo "WORK=$WORK"
+          ls -la "$WORK" 2>/dev/null || true
+          mkdir -p "$RUNNER_TEMP/kernel-out"
+          if [ -n "$WORK" ] && [ -d "$WORK/kernel" ]; then cp -r "$WORK/kernel/." "$RUNNER_TEMP/kernel-out/"; fi
+          cp "$WORK/package.manifest.json" "$RUNNER_TEMP/kernel-out/" 2>/dev/null || true
+          cp -r "$WORK/logs" "$RUNNER_TEMP/kernel-out/logs" 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/kernel-out"
+
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iceland-kernel-linux-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kernel-out/
+          retention-days: 3
+          if-no-files-found: warn
