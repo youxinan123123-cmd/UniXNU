@@ -1,0 +1,12 @@
+name: ping-macos
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: runner label
+        default: macos-latest
+jobs:
+  ping:
+    runs-on: ${{ inputs.image }}
+    steps:
+      - run: sw_vers; uname -m; ls /Applications | grep -i xcode; xcodebuild -version; df -h /
